@@ -1,0 +1,13 @@
+[Unit]
+Description=ElasticUBA Baseline Building Timer
+Requires=elasticuba-baseline.service
+
+[Timer]
+# Run weekly on Sunday at 2 AM
+OnCalendar=Sun *-*-* 02:00:00
+# Run on boot if missed
+OnBootSec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=ElasticUBA Anomaly Detection Timer
+Requires=elasticuba-detect.service
+
+[Timer]
+# Run every hour
+OnCalendar=hourly
+# Run 5 minutes after boot if missed
+OnBootSec=5min
+# Randomize start time by up to 5 minutes to avoid thundering herd
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

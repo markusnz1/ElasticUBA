@@ -1,0 +1,133 @@
+# Example ElasticUBA Configuration
+# Copy this to config.local.yaml and customize for your environment
+
+elasticsearch:
+  hosts:
+    - "https://localhost:9200"
+
+  # Basic authentication
+  username: "elastic"
+  password: "changeme"
+
+  # OR use API key (comment out username/password if using this)
+  # api_key: "your_base64_encoded_api_key"
+
+  verify_certs: true
+  # ca_certs: "/path/to/ca/cert.pem"
+  timeout: 30
+  max_retries: 3
+
+indices:
+  login_events:
+    name: "azure-signin-logs-*"
+
+    fields:
+      user:
+        name: "user.name"
+        type: "keyword"
+        description: "User Principal Name (UPN)"
+
+      source_ip:
+        name: "source.ip"
+        type: "keyword"
+        description: "Source IP address"
+
+      user_agent:
+        name: "user_agent.original"
+        type: "keyword"
+        description: "User agent string"
+
+      timestamp:
+        name: "@timestamp"
+        type: "date"
+        description: "Event timestamp"
+
+      geo_country:
+        name: "source.geo.country_name"
+        type: "keyword"
+        description: "Country name"
+        enabled: true
+
+      result:
+        name: "event.outcome"
+        type: "keyword"
+        description: "Login outcome"
+        enabled: true
+        success_values: ["success"]
+
+  baselines:
+    name: "uba-baselines"
+
+  alerts:
+    name: "uba-alerts"
+
+baseline:
+  learning_period_days: 30
+  min_events: 10
+  rebuild_interval_days: 7
+  max_unique_ips: 100
+  max_unique_user_agents: 50
+  coverage_percentile: 95
+
+detection:
+  analysis_window_hours: 1
+
+  thresholds:
+    new_ip:
+      enabled: true
+      severity: "medium"
+
+    new_user_agent:
+      enabled: true
+      severity: "medium"
+
+    new_country:
+      enabled: true
+      severity: "high"
+
+    rare_ip:
+      enabled: true
+      severity: "low"
+      min_occurrence_threshold: 0.05
+
+    multiple_ips_short_window:
+      enabled: true
+      severity: "high"
+      time_window_minutes: 30
+      min_ip_count: 3
+
+  successful_logins_only: true
+
+  whitelist:
+    ips: []
+    user_agents: []
+    users: []
+
+performance:
+  user_batch_size: 1000
+  concurrent_requests: 5
+  scroll_size: 1000
+  cache_baselines: true
+  cache_ttl: 3600
+
+alerting:
+  outputs:
+    elasticsearch:
+      enabled: true
+
+    file:
+      enabled: true
+      path: "alerts.json"
+
+    console:
+      enabled: true
+      verbose: true
+
+  include_context: true
+  include_event_details: true
+
+logging:
+  level: "INFO"
+  format: "text"
+  file: "uba_monitor.log"
+  console: true

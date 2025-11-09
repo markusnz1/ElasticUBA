@@ -1,0 +1,203 @@
+# ElasticUBA Configuration File
+# Flexible configuration for Azure login activity monitoring
+
+elasticsearch:
+  # Elasticsearch connection settings
+  hosts:
+    - "https://localhost:9200"
+  # Authentication (basic auth)
+  username: "elastic"
+  password: "changeme"
+  # Or use API key authentication
+  # api_key: "your_api_key_here"
+
+  # SSL/TLS settings
+  verify_certs: true
+  ca_certs: "/path/to/ca/cert.pem"  # Optional
+
+  # Request timeout in seconds
+  timeout: 30
+
+  # Max retries for failed requests
+  max_retries: 3
+
+# Index configuration
+indices:
+  # Source index containing Azure login logs
+  login_events:
+    name: "azure-signin-logs-*"  # Can use wildcards
+
+    # Field mappings - customize these to match your index
+    fields:
+      # User identifier field
+      user:
+        name: "user.name"  # Field path in your index
+        type: "keyword"    # Use 'keyword' for exact match, 'text.keyword' for analyzed fields
+        description: "Username or UPN (User Principal Name)"
+
+      # Source IP address field
+      source_ip:
+        name: "source.ip"
+        type: "keyword"
+        description: "Source IP address of the login attempt"
+
+      # User agent field
+      user_agent:
+        name: "user_agent.original"
+        type: "keyword"
+        description: "User agent string from the browser/client"
+
+      # Timestamp field
+      timestamp:
+        name: "@timestamp"
+        type: "date"
+        description: "Event timestamp"
+
+      # Optional: Geo location
+      geo_country:
+        name: "source.geo.country_name"
+        type: "keyword"
+        description: "Country of source IP"
+        enabled: true
+
+      # Optional: Authentication result
+      result:
+        name: "event.outcome"
+        type: "keyword"
+        description: "Login result (success/failure)"
+        enabled: true
+        success_values: ["success"]  # Values that indicate successful login
+
+      # Optional: Application/resource
+      application:
+        name: "azure.signinlogs.properties.app_display_name"
+        type: "keyword"
+        description: "Application name"
+        enabled: false
+
+  # Index to store user baselines (profiles)
+  baselines:
+    name: "uba-baselines"
+    description: "Stores normal behavior profiles for each user"
+
+  # Index to store detected anomalies
+  alerts:
+    name: "uba-alerts"
+    description: "Stores detected anomalies and alerts"
+
+# Baseline building configuration
+baseline:
+  # Time window for building baseline (historical data)
+  learning_period_days: 30
+
+  # Minimum number of events required to build a baseline
+  min_events: 10
+
+  # How often to rebuild baselines (in days)
+  rebuild_interval_days: 7
+
+  # Maximum number of unique IPs/user agents to store per user
+  max_unique_ips: 100
+  max_unique_user_agents: 50
+
+  # Percentile threshold for determining "normal" values
+  # e.g., 95 means we keep IPs/UAs that represent 95% of user's activity
+  coverage_percentile: 95
+
+# Anomaly detection configuration
+detection:
+  # Time window to analyze (e.g., last 1 hour, 24 hours)
+  analysis_window_hours: 1
+
+  # Detection thresholds
+  thresholds:
+    # New IP address (never seen before for this user)
+    new_ip:
+      enabled: true
+      severity: "medium"
+      description: "User logged in from an IP address never seen before"
+
+    # New user agent (never seen before for this user)
+    new_user_agent:
+      enabled: true
+      severity: "medium"
+      description: "User logged in with a user agent never seen before"
+
+    # New country (if geo data available)
+    new_country:
+      enabled: true
+      severity: "high"
+      description: "User logged in from a new country"
+
+    # Rare IP (seen before but very infrequently)
+    rare_ip:
+      enabled: true
+      severity: "low"
+      min_occurrence_threshold: 0.05  # Less than 5% of user's logins
+      description: "User logged in from a rarely used IP address"
+
+    # Multiple IPs in short time window (impossible travel)
+    multiple_ips_short_window:
+      enabled: true
+      severity: "high"
+      time_window_minutes: 30
+      min_ip_count: 3
+      description: "User logged in from multiple IPs in short time window"
+
+  # Only alert on successful logins (ignore failed attempts)
+  successful_logins_only: true
+
+  # Whitelist configuration
+  whitelist:
+    # IPs to ignore (e.g., corporate VPN, known proxies)
+    ips: []
+    # User agents to ignore
+    user_agents: []
+    # Users to exclude from monitoring
+    users: []
+
+# Performance and efficiency settings
+performance:
+  # Batch size for processing users (using composite aggregation)
+  user_batch_size: 1000
+
+  # Number of concurrent Elasticsearch requests
+  concurrent_requests: 5
+
+  # Scroll/composite pagination size
+  scroll_size: 1000
+
+  # Enable caching of baselines in memory
+  cache_baselines: true
+
+  # Cache TTL in seconds
+  cache_ttl: 3600
+
+# Alerting configuration
+alerting:
+  # Where to send alerts
+  outputs:
+    # Write to Elasticsearch index
+    elasticsearch:
+      enabled: true
+
+    # Write to file
+    file:
+      enabled: true
+      path: "alerts.json"
+
+    # Log to console
+    console:
+      enabled: true
+      verbose: true
+
+  # Alert format
+  include_context: true  # Include user's normal behavior in alert
+  include_event_details: true  # Include full event details
+
+# Logging configuration
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  format: "json"  # json or text
+  file: "uba_monitor.log"
+  console: true

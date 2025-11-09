@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  elasticuba:
+    build: .
+    container_name: elasticuba
+    volumes:
+      # Mount your custom configuration
+      - ./config.local.yaml:/app/config.yaml:ro
+      # Mount output directories
+      - ./logs:/app/logs
+      - ./output:/app/output
+    environment:
+      - TZ=UTC
+    # Override command as needed
+    # command: python uba_monitor.py detect
+    command: python uba_monitor.py --help
+
+  # Optional: Run baseline building as a separate service
+  elasticuba-baseline-builder:
+    build: .
+    container_name: elasticuba-baseline-builder
+    volumes:
+      - ./config.local.yaml:/app/config.yaml:ro
+      - ./logs:/app/logs
+    environment:
+      - TZ=UTC
+    command: python uba_monitor.py build-baselines
+    # Only run when explicitly started
+    profiles:
+      - baseline
+
+  # Optional: Run anomaly detection as a separate service
+  elasticuba-detector:
+    build: .
+    container_name: elasticuba-detector
+    volumes:
+      - ./config.local.yaml:/app/config.yaml:ro
+      - ./logs:/app/logs
+      - ./output:/app/output
+    environment:
+      - TZ=UTC
+    command: python uba_monitor.py detect
+    # Only run when explicitly started
+    profiles:
+      - detect
